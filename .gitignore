@@ -4,6 +4,7 @@
 /secrets/
 *.env
 !examples/*.env.example
+!deploy/lines/example/line.env
 
 # Build output
 /bin/

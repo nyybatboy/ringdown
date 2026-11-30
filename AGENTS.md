@@ -20,7 +20,7 @@ One Go binary, `dialout`, per line. It talks to Twilio for the phone network, to
 
 Every step ends with a check. Do not go to the next step until the check passes. If a check fails, the message names the problem; fix that and re-run the same step.
 
-**Without accounts yet,** you can go this far and no further: steps 1 to 3 with `validate -allow-placeholders`, then `serve`, `healthcheck`, `curl http://127.0.0.1:8090/healthz` (204) and `mcpcheck` without `-to`. None of these contacts a vendor; `serve` writes to `~/.dialout` unless `DIALOUT_DATA` names another folder. Everything from the public address on needs the accounts.
+**Without accounts yet,** you can go this far and no further: steps 1 to 3 with `validate -allow-placeholders` (the MCP token must still be a real 32+ character value), then `serve`, `healthcheck`, `curl http://127.0.0.1:8090/healthz` (204) and `mcpcheck` without `-to`. None of these contacts a vendor; `serve` writes to `~/.dialout` unless `DIALOUT_DATA` names another folder. Everything from the public address on needs the accounts, including any test of a per-call `owner` (`check -owner` places a real call).
 
 | # | Step | Command | It passed when |
 |---|---|---|---|
