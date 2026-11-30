@@ -14,4 +14,5 @@
 ## Examples
 - [examples/ringdown.yaml](examples/ringdown.yaml): a complete line config to start from
 - [examples/dialout.example.yaml](examples/dialout.example.yaml): every configuration key
+- [examples/dialout.minimal.yaml](examples/dialout.minimal.yaml): upstream's smallest config (Nova Sonic, a tunnel per call; not the install path in AGENTS.md)
 - [examples/prompt-disclose.tmpl](examples/prompt-disclose.tmpl): a prompt file that discloses AI and transcription first

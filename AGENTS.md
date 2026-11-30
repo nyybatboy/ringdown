@@ -20,7 +20,7 @@ One Go binary, `dialout`, per line. It talks to Twilio for the phone network, to
 
 Every step ends with a check. Do not go to the next step until the check passes. If a check fails, the message names the problem; fix that and re-run the same step.
 
-**Without accounts yet,** you can go this far and no further: steps 1 to 3 with `validate -allow-placeholders`, then `serve`, `healthcheck`, `curl http://127.0.0.1:8090/healthz` (204) and `mcpcheck` without `-to`. None of these contacts a vendor. Everything from the public address on needs the accounts.
+**Without accounts yet,** you can go this far and no further: steps 1 to 3 with `validate -allow-placeholders`, then `serve`, `healthcheck`, `curl http://127.0.0.1:8090/healthz` (204) and `mcpcheck` without `-to`. None of these contacts a vendor; `serve` writes to `~/.dialout` unless `DIALOUT_DATA` names another folder. Everything from the public address on needs the accounts.
 
 | # | Step | Command | It passed when |
 |---|---|---|---|
@@ -30,7 +30,7 @@ Every step ends with a check. Do not go to the next step until the check passes.
 | 4 | Public address and run | Twilio must reach the line over HTTPS. **Server with a public IP:** `deploy/line/install-line.sh` does steps 4 to 6 (see `docs/install.md`, "On a server"). **Laptop:** in another terminal, `NGROK_AUTHTOKEN=<token> ngrok http 8090 --url <your-domain>.ngrok-free.dev` (an ngrok account and its free dev domain; passing the token this way keeps it out of ngrok's config file), then `./bin/dialout serve -config dialout.yaml` | `./bin/dialout healthcheck` exits 0, and `curl -s -o /dev/null -w '%{http_code}' https://<hostname>/healthz` prints `204` (through ngrok; `http://127.0.0.1:8090/healthz` checks the line alone) |
 | 5 | Point the number at the line | `./bin/dialout number -config dialout.yaml -point`: calls to your number now reach the line. Step 6 needs this even with inbound off, because the line answers its own test call. Inbound stays off unless you set `inbound.enabled: true` and `inbound.objective` and restart serve; once on, anyone who calls the number talks to a paid voice model (capped by `inbound.per_day`) | `./bin/dialout number -config dialout.yaml` shows `https://<hostname>/twilio/voice` |
 | 6 | Live check: **spends money, get your principal's yes first** | `./bin/dialout check -config dialout.yaml`: the running line calls its own number and answers itself (about 30 seconds, two short call legs, a few cents). On a shared line, add `-owner "<name>"` to test a per-call owner | it prints `check: PASS` and both transcripts |
-| 7 | Connect the agent | MCP over HTTP at `http://127.0.0.1:8080/mcp`, header `Authorization: Bearer <DIALOUT_MCP_TOKEN>`. For Claude Code: `claude mcp add --transport http ringdown http://127.0.0.1:8080/mcp --header "Authorization: Bearer $(sed -n 's/^DIALOUT_MCP_TOKEN=//p' secrets.env)"` (the token is read from `secrets.env`; nothing else puts it in your shell) (this edits the agent's own config: ask first). Without a client: `set -a; . ./secrets.env; set +a; GOTOOLCHAIN=go1.27.0 go run ./cmd/mcpcheck`. On a shared line, write each agent's owner name into that agent's own instructions | `mcpcheck` prints the spend line and the profile count; an agent's `list_numbers` returns the allowlist, the profiles, `owner` and `owner_per_call` |
+| 7 | Connect the agent | MCP over HTTP at `http://127.0.0.1:8080/mcp`, header `Authorization: Bearer <DIALOUT_MCP_TOKEN>`. For Claude Code: `claude mcp add --transport http ringdown http://127.0.0.1:8080/mcp --header "Authorization: Bearer $(sed -n 's/^DIALOUT_MCP_TOKEN=//p' secrets.env)"` (the token is read from `secrets.env`; nothing else puts it in your shell) (this edits the agent's own config: ask first). Without a client: `( set -a; . ./secrets.env; GOTOOLCHAIN=go1.27.0 go run ./cmd/mcpcheck )`. On a shared line, write each agent's owner name into that agent's own instructions | `mcpcheck` prints the spend line, the profile count, `owner` and `owner_per_call` from the running line |
 
 Then give the calling agent `skill/ringdown/SKILL.md`.
 
@@ -60,7 +60,7 @@ Then give the calling agent `skill/ringdown/SKILL.md`.
 | `cmd/dialout/` | the CLI: `serve`, `mcp`, `call`, `validate`, `check`, `smoke`, `number`, `healthcheck` |
 | `internal/` | engines (`gemini`, `openai` incl. Grok, `elevenlabs`, `sonic`), `call` (the bridge), `policy`, `server` (MCP tools) |
 | `prompts/builtin.tmpl` | the built-in system prompt; a prompt file of your own overrides any block |
-| `examples/` | `ringdown.yaml` (start here), `dialout.example.yaml` (every key), `secrets.env.example`, prompt files |
+| `examples/` | `ringdown.yaml` (start here), `dialout.example.yaml` (every key), `dialout.minimal.yaml` (upstream's smallest config: Nova Sonic and a tunnel per call, not the path these docs follow), `secrets.env.example`, prompt files |
 | `deploy/` | one-command server install: `line/install-line.sh`, `ingress/` (Caddy), `lines/example/` |
 | `skill/ringdown/SKILL.md` | the calling agent's guide |
 | `docs/` | `install.md`, `errors.md`, `reference.md` |

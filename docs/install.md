@@ -94,7 +94,7 @@ Settings worth knowing:
 | `profiles.<name>.usd_per_minute` | The rate for an engine without a built-in one. With a spend limit set, every profile needs a rate |
 | `owner_per_call` | Off by default. On: `place_call` may pass `owner`, so each call says which agent it is for. See "Sharing a line" below |
 
-**Sharing a line.** One install is one line. Several agents can share it with `owner_per_call: true`; each passes its own `owner` on `place_call`. The `owner` in the config stays the line's own name, usually your principal's: calls that pass none go out under it, and inbound callers hear it. The voice says it is calling for the owner, and on a `personal` call it assumes the person knows them, so use a name the person will recognize (`"Sam's travel desk"`). Outbound call records carry the owner they went out under, so an agent can read only its own; inbound calls belong to the line. Nothing ties a name to an agent: write each agent's name into that agent's own instructions (its system prompt, or a note next to its copy of the skill), so it passes the same one on every call. What sharing means:
+**Sharing a line.** One install is one line. Several agents can share it with `owner_per_call: true`; each passes its own `owner` on `place_call`. The `owner` in the config stays the line's own name, usually your principal's: calls that pass none go out under it, and inbound callers hear it. The voice says it is calling for the owner, and on a `personal` call it assumes the person knows them, so use a name the person will recognize (`"Sam's travel desk"`; one line, at most 80 characters). Outbound call records carry the owner they went out under, so an agent can read only its own; inbound calls belong to the line. Nothing ties a name to an agent: write each agent's name into that agent's own instructions (its system prompt, or a note next to its copy of the skill), so it passes the same one on every call. What sharing means:
 - One outbound call at a time: while one agent's call runs, another gets `call_in_progress`.
 - One bearer token: `owner` is whatever the agent says. Any agent with the token can call under any name, and every agent can read every call with `get_call` and `list_inbox`.
 - The allowlist, the rate limits and the spend limit are shared.
@@ -156,7 +156,7 @@ claude mcp add --transport http ringdown http://127.0.0.1:8080/mcp \
 
 This edits the agent's own configuration: ask first. **Any other MCP client:** the same URL and the `Authorization: Bearer` header. The agent needs no public address of its own: only the line has to be reachable by Twilio.
 
-Check without an agent, from the clone's root: `set -a; . ./secrets.env; set +a; GOTOOLCHAIN=go1.27.0 go run ./cmd/mcpcheck` prints the spend line and the profile count, and `-to <label>` also places a 2-minute test call to that label.
+Check without an agent, from the clone's root: `( set -a; . ./secrets.env; GOTOOLCHAIN=go1.27.0 go run ./cmd/mcpcheck )` prints the spend line, the profile count, `owner` and `owner_per_call`, and `-to <label>` also places a 2-minute test call to that label.
 
 Give the agent the skill in `skill/ringdown/SKILL.md`. It covers writing a brief, choosing a profile, following a call, reading the inbox, and treating transcripts as data. On a shared line, also give each agent its owner name (see "Sharing a line").
 

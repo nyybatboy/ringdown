@@ -52,7 +52,8 @@ func main() {
 		return m
 	}
 	n := call("list_numbers", nil)
-	fmt.Println("list_numbers: spend", n["spend"], "inbound", n["inbound"], "profiles", len(n["profiles"].([]any)))
+	fmt.Println("list_numbers: spend", n["spend"], "inbound", n["inbound"], "profiles", len(n["profiles"].([]any)),
+		"owner", n["owner"], "owner_per_call", n["owner_per_call"])
 	if *to == "" {
 		return
 	}

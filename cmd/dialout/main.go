@@ -81,11 +81,11 @@ func usage() {
   dialout number [-config file] [-point | -url URL]
       Show the number's incoming-call webhook, or point it at this install for inbound calls.
   dialout version
+  dialout help
 
 The configuration is dialout.yaml: -config, else $DIALOUT_CONFIG, else dialout/dialout.yaml in
 the user's configuration folder (~/.config on Linux, ~/Library/Application Support on macOS), else
-/etc/dialout/dialout.yaml. Run "dialout <command> -h" for
-a command's flags.
+/etc/dialout/dialout.yaml. Run "dialout <command> -h" for a command's flags.
 `)
 }
 

@@ -26,7 +26,7 @@ A refused call never rings anyone. The error text is `refused (<code>): <detail>
 | `invalid_kind` | `kind` is not `business` or `personal` | Use one of those, or leave it out |
 | `invalid_duration` | `max_minutes` is negative or more than 120 | Leave it out, or pass 1 to 120 |
 | `owner_fixed` | `owner` was given, but this install always calls for its configured owner (`list_numbers` shows `owner_per_call: false`) | Leave `owner` out; the call goes out under the install's owner |
-| `invalid_owner` | `owner` is empty after trimming or longer than the line allows | Shorten it |
+| `invalid_owner` | `owner` is empty after trimming, longer than 80 characters, or more than one line | One line of at most 80 characters |
 
 Retrying with the same `request_id` within an hour returns the call already placed instead of placing another. Use it whenever a retry might duplicate a call.
 
