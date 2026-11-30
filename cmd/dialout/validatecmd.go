@@ -37,6 +37,7 @@ func cmdValidate(args []string) int {
 			problems = append(problems, err.Error())
 		}
 	}
+	problems = append(problems, twilioForm(cfg)...)
 	ph := placeholders(cfg)
 	if !*allow {
 		problems = append(problems, ph...)
@@ -57,8 +58,25 @@ func cmdValidate(args []string) int {
 	}
 	fmt.Printf("PASS: %s (owner %q, owner per call %s, number %s, %d engine profiles, inbound %v, call ceiling %d minutes)\n",
 		path, cfg.Owner, perCall, cfg.Twilio.From, len(cfg.Profiles), cfg.Inbound.Enabled, config.MaxMinutes)
-	fmt.Println("Keys and numbers are checked for form only, never with the vendors: dialout check is their first real test.")
+	fmt.Println("Twilio's IDs are checked for form; no key is checked with its vendor: dialout check is the keys' first real test.")
 	return 0
+}
+
+// twilioForm checks the two Twilio IDs, which have a fixed form: AC or SK and 32 hex digits
+// (a cold install test, 2026-11-30: made-up values passed). Keys and secrets have no published form.
+func twilioForm(c *config.Config) []string {
+	var out []string
+	check := func(name, prefix, v string) {
+		if v == "" {
+			return // a missing value is Load's to report
+		}
+		if len(v) != 34 || !strings.HasPrefix(v, prefix) || strings.Trim(strings.ToLower(v[2:]), "0123456789abcdef") != "" {
+			out = append(out, name+" should be "+prefix+" followed by 32 hex digits (Twilio Console)")
+		}
+	}
+	check("twilio.account_sid", "AC", c.Twilio.AccountSID)
+	check("twilio.api_key_sid", "SK", c.Twilio.APIKeySID)
+	return out
 }
 
 // placeholders lists values copied from examples/ that were never replaced.

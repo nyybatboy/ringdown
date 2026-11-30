@@ -48,7 +48,7 @@ These are the same seven steps as the table in `AGENTS.md`, with the same number
 
 ```bash
 cd <repo>
-GOTOOLCHAIN=go1.27.0 go build -o ./bin/dialout ./cmd/dialout   # any Go 1.21+; it fetches Go 1.27 the first time (offline: install Go 1.27 yourself)
+GOTOOLCHAIN=go1.27.0 go build -o ./bin/dialout ./cmd/dialout   # any Go 1.21+; the first build fetches Go 1.27 and the modules (needs network)
 ./bin/dialout help                                              # check: prints the command list
 ```
 
@@ -78,7 +78,7 @@ In `dialout.yaml`, every person, number and hostname is fictional. Set:
 - `tunnel.hostname`: your ngrok domain
 - the allowlist: the numbers the agent may call, plus your own number, labelled `Self`, for the live check
 - `policy.limits.spend_per_month_usd`: the monthly limit
-- `inbound.objective`, only if you will turn inbound on (step 5)
+- `inbound.objective`: it names the example's owner, so change the name with `owner`, even while inbound is off
 
 Check: `validate` prints `PASS` (exit 0), or `FAIL` with every problem it finds. It calls no vendor, so PASS means the file is complete and well-formed. It can't tell a real key from a wrong one, and `serve` starts with wrong keys too: the live check in step 6 is the keys' first real test. `-allow-placeholders` lets the examples' values pass, for trying these docs without accounts; never run a real line that way.
 
@@ -94,7 +94,7 @@ Settings worth knowing:
 | `profiles.<name>.usd_per_minute` | The rate for an engine without a built-in one. With a spend limit set, every profile needs a rate |
 | `owner_per_call` | Off by default. On: `place_call` may pass `owner`, so each call says which agent it is for. See "Sharing a line" below |
 
-**Sharing a line.** One install is one line. Several agents can share it with `owner_per_call: true`; each passes its own `owner` on `place_call`, and calls without one go out for `owner`. The voice says it is calling for the owner, and on a `personal` call it assumes the person knows them, so use a name the person will recognize (`"Sam's travel desk"`). Nothing ties a name to an agent: write each agent's name into that agent's own instructions (its system prompt, or a note next to its copy of the skill), so it passes the same one on every call. What sharing means:
+**Sharing a line.** One install is one line. Several agents can share it with `owner_per_call: true`; each passes its own `owner` on `place_call`. The `owner` in the config stays the line's own name, usually your principal's: calls that pass none go out under it, and inbound callers hear it. The voice says it is calling for the owner, and on a `personal` call it assumes the person knows them, so use a name the person will recognize (`"Sam's travel desk"`). Outbound call records carry the owner they went out under, so an agent can read only its own; inbound calls belong to the line. Nothing ties a name to an agent: write each agent's name into that agent's own instructions (its system prompt, or a note next to its copy of the skill), so it passes the same one on every call. What sharing means:
 - One outbound call at a time: while one agent's call runs, another gets `call_in_progress`.
 - One bearer token: `owner` is whatever the agent says. Any agent with the token can call under any name, and every agent can read every call with `get_call` and `list_inbox`.
 - The allowlist, the rate limits and the spend limit are shared.
@@ -110,7 +110,7 @@ In one terminal:
 NGROK_AUTHTOKEN=<token> ngrok http 8090 --url <your-domain>.ngrok-free.dev
 ```
 
-This keeps the authtoken in the environment, never in ngrok's config file. In another:
+This keeps the authtoken in the environment, never in ngrok's config file. With `tunnel.standing: true`, as in the example, `serve` starts no tunnel of its own, so its `-no-tunnel` flag is not needed. In another terminal:
 
 ```bash
 ./bin/dialout serve -config dialout.yaml
@@ -120,7 +120,9 @@ The server listens in two places:
 - MCP over HTTP on `server.mcp_listen` (`127.0.0.1:8080` by default) at `/mcp`, behind the bearer token. Open it wider (`0.0.0.0:8080`) only when another host or container must reach it.
 - Twilio's media streams and incoming-call webhook on `tunnel.listen` (`127.0.0.1:8090`), which ngrok forwards to.
 
-Check: `./bin/dialout healthcheck` exits 0, and `curl -s -o /dev/null -w '%{http_code}' https://<your-domain>.ngrok-free.dev/healthz` prints `204`.
+Check: `./bin/dialout healthcheck` exits 0, and `curl -s -o /dev/null -w '%{http_code}' https://<your-domain>.ngrok-free.dev/healthz` prints `204`. `http://127.0.0.1:8090/healthz` checks the line alone, without ngrok.
+
+Without accounts yet, `serve`, `healthcheck`, the local health URL and `mcpcheck` without `-to` all run on placeholder keys and contact no vendor. That is as far as you can go before the accounts.
 
 ## 5. Point the number at the line
 
@@ -149,7 +151,7 @@ For an install that is not running, `./bin/dialout smoke -config dialout.yaml` d
 
 ```bash
 claude mcp add --transport http ringdown http://127.0.0.1:8080/mcp \
-  --header "Authorization: Bearer $DIALOUT_MCP_TOKEN"
+  --header "Authorization: Bearer $(sed -n 's/^DIALOUT_MCP_TOKEN=//p' secrets.env)"
 ```
 
 This edits the agent's own configuration: ask first. **Any other MCP client:** the same URL and the `Authorization: Bearer` header. The agent needs no public address of its own: only the line has to be reachable by Twilio.
@@ -180,7 +182,7 @@ The agent gets five tools:
 
 | What | Where | For how long |
 |---|---|---|
-| Transcripts, outcomes and call records | On the install's own disk, under `storage.dir` and the history file | Until the deployer deletes them. Nothing expires them yet |
+| Transcripts, outcomes and call records | On the install's own disk, in the folder named by `DIALOUT_DATA` (default `~/.dialout`): the call history and each finished call's transcript, unless `storage.index` or `storage.dir` names another place | Until the deployer deletes them. Nothing expires them yet |
 | Third-party transcripts | Never in git | Keep them on the install. Copy a call into a repo only when everyone on it is your own side |
 | Callers' audio | Streamed to the engine's vendor: Google for Gemini profiles, xAI for Grok | Under that vendor's API terms. Put it in any real client's content-handling agreement |
 

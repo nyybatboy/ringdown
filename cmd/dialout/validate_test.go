@@ -86,7 +86,22 @@ func TestValidatePassShowsOwnerPerCall(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d, want 0:\n%s", code, out)
 	}
-	if !strings.Contains(out, "owner per call on") || !strings.Contains(out, "never with the vendors") {
+	if !strings.Contains(out, "owner per call on") || !strings.Contains(out, "no key is checked with its vendor") {
 		t.Errorf("PASS output:\n%s", out)
+	}
+}
+
+// TestValidateChecksTwilioIDForm: a made-up Account SID or API key SID fails, placeholders allowed
+// or not (a cold install test, 2026-11-30: "PLACEHOLDER" passed as an Account SID).
+func TestValidateChecksTwilioIDForm(t *testing.T) {
+	path := copyExamples(t, func(cfg, secrets string) (string, string) {
+		secrets = strings.Replace(secrets, "DIALOUT_MCP_TOKEN=replace-me", "DIALOUT_MCP_TOKEN="+strings.Repeat("ab", 32), 1)
+		secrets = strings.Replace(secrets, "TWILIO_ACCOUNT_SID=AC00000000000000000000000000000000", "TWILIO_ACCOUNT_SID=PLACEHOLDER", 1)
+		secrets = strings.Replace(secrets, "TWILIO_API_KEY_SID=SK00000000000000000000000000000000", "TWILIO_API_KEY_SID=SK123", 1)
+		return cfg, secrets
+	})
+	code, out := runValidate(t, "-config", path, "-allow-placeholders")
+	if code != 1 || !strings.Contains(out, "twilio.account_sid should be AC") || !strings.Contains(out, "twilio.api_key_sid should be SK") {
+		t.Fatalf("exit %d:\n%s", code, out)
 	}
 }

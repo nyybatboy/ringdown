@@ -7,7 +7,7 @@
 - **MCP native.** Tools: `list_numbers`, `place_call`, `get_call`, `list_inbox`, `hang_up`, over Streamable HTTP or stdio.
 - **A policy the agent can't override.** Allowlist or open dialling, countries, number types, hours, rate limits, a monthly spend limit, and a do-not-call memory, all enforced inside the server.
 - **Inbound too.** The line can answer its own number with a standing brief ("take a message") and keep an inbox.
-- **Checks you can run.** `dialout validate` checks a config without calling anything, and lists every problem at once. `dialout check` has a running line call its own number and answer itself, then prints PASS or FAIL.
+- **Checks you can run.** `dialout validate` checks a config without calling anything, and lists every problem it finds at once. `dialout check` has a running line call its own number and answer itself, then prints PASS or FAIL.
 
 **If you are an AI agent, start with [AGENTS.md](AGENTS.md).** If you are placing calls through a line someone else installed, read [skill/ringdown/SKILL.md](skill/ringdown/SKILL.md).
 

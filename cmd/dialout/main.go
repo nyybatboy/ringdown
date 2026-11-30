@@ -75,8 +75,8 @@ func usage() {
       The number must point at the install (dialout number -point). -owner: a shared line's
       per-call owner.
   dialout validate [-config file] [-server=false] [-allow-placeholders]
-      Check the configuration and the secrets it names; starts nothing, calls no vendor, so it
-      can't tell a real key from a wrong one. Prints PASS, or FAIL with every problem it finds;
+      Check the configuration and the secrets it names; starts nothing, calls no vendor, so beyond
+      the form of Twilio's IDs it can't tell a real key from a wrong one. Prints PASS, or FAIL with every problem it finds;
       exit 0 only on PASS. -allow-placeholders: pass with the examples' values, to try the docs.
   dialout number [-config file] [-point | -url URL]
       Show the number's incoming-call webhook, or point it at this install for inbound calls.
