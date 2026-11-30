@@ -9,7 +9,7 @@ A voice agent places the call, holds the conversation on your behalf, and hands 
 
 ## Before calling
 
-- Call only for something the person you work for asked for, or plainly within the authority they gave you. The voice agent speaks as the owner named in the install's config (`list_numbers` shows it). When several agents share a line and `list_numbers` shows `owner_per_call: true`, pass `owner` to say who this call is for, in the words the voice should use ("Sam's travel agent"); otherwise leave it out.
+- Call only for something the person you work for asked for, or plainly within the authority they gave you. The voice agent speaks as the owner named in the install's config (`list_numbers` shows it). When several agents share a line and `list_numbers` shows `owner_per_call: true`, pass `owner` to say who this call is for, as a name the person you're calling will recognize ("Sam's travel desk"): the voice says it calls for them, and on a personal call assumes the person knows them. Use the name your instructions give you, the same one on every call; if they give none, ask whoever set you up rather than inventing one. Otherwise leave `owner` out.
 - `list_numbers` first. It shows who may be called, the engine profiles, the month's spend against the limit, and whether a call is already running. A refusal (`not_allowlisted`, `spend_limit`, `call_in_progress`) is the install's policy: report it, don't work around it.
 
 ## Write the brief as an outcome, not a script

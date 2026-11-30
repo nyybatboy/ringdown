@@ -69,18 +69,22 @@ func usage() {
   dialout smoke [-config file] [-engine internal]
       Loopback smoke test: call the install's own number and answer it here; both transcripts
       must come back. Needs a standing ingress (tunnel.hostname). Puts the number's webhook back.
-  dialout check [-config file] [-engine internal]
+  dialout check [-config file] [-engine internal] [-owner name]
       Live check of a running install, with no downtime: over its MCP endpoint, call the
       install's own number and let the same server answer; both transcripts must come back.
-  dialout validate [-config file] [-server=false]
-      Check the configuration and the secrets it names; starts nothing, calls no vendor.
-      Prints PASS or FAIL with every problem found; exit 0 only on PASS.
+      The number must point at the install (dialout number -point). -owner: a shared line's
+      per-call owner.
+  dialout validate [-config file] [-server=false] [-allow-placeholders]
+      Check the configuration and the secrets it names; starts nothing, calls no vendor, so it
+      can't tell a real key from a wrong one. Prints PASS, or FAIL with every problem it finds;
+      exit 0 only on PASS. -allow-placeholders: pass with the examples' values, to try the docs.
   dialout number [-config file] [-point | -url URL]
       Show the number's incoming-call webhook, or point it at this install for inbound calls.
   dialout version
 
 The configuration is dialout.yaml: -config, else $DIALOUT_CONFIG, else dialout/dialout.yaml in
-the user's configuration folder, else /etc/dialout/dialout.yaml. Run "dialout <command> -h" for
+the user's configuration folder (~/.config on Linux, ~/Library/Application Support on macOS), else
+/etc/dialout/dialout.yaml. Run "dialout <command> -h" for
 a command's flags.
 `)
 }

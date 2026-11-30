@@ -851,11 +851,12 @@ to `dialout.yaml` to keep the secrets next to it.
 |---|---|
 | `dialout call -to <label or number> -objective "…"` | Places one call and prints the conversation as it happens |
 | `dialout mcp` | Serves MCP over stdio, for a client that starts it |
-| `dialout serve` | Serves MCP over HTTP at `server.mcp_listen` (default `:8080`), path `/mcp` |
+| `dialout serve` | Serves MCP over HTTP at `server.mcp_listen` (default `127.0.0.1:8080`), path `/mcp` |
 | `dialout healthcheck` | Exits 0 if a running server answers (the image's health check) |
-| `dialout check` | Live check of a running install with no downtime: calls its own number over its own MCP endpoint, answers itself, both transcripts must come back (ringdown fork) |
+| `dialout check [-owner name]` | Live check of a running install with no downtime: calls its own number over its own MCP endpoint, answers itself, both transcripts must come back. The number must point at the install first. `-owner` tests a shared line's per-call owner (ringdown fork) |
 | `dialout smoke` | The same loopback test for an install that isn't running yet: serves the port itself and puts the webhook back (ringdown fork) |
 | `dialout number [-point]` | Shows the number's incoming-call webhook, or points it at this install (ringdown fork) |
+| `dialout validate [-allow-placeholders]` | Checks the configuration and the secrets it names without starting anything or calling a vendor, and lists every problem at once. PASS means complete and well-formed, not that the keys work. `-allow-placeholders` passes the examples' values, to try the docs (ringdown fork) |
 | `dialout version` | Prints the version |
 
 ```bash

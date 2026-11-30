@@ -1,10 +1,10 @@
 # Installing ringdown
 
-One install gives one agent a phone line. The install is a single process, `dialout`. It places calls, answers calls, and serves both to the agent over MCP. Each install uses its deployer's own keys and keeps its call records on its own disk.
+One install is one phone line for your agents. The install is a single process, `dialout`. It places calls, answers calls, and serves both to the agent over MCP. Each install uses its deployer's own keys and keeps its call records on its own disk.
 
 There are two ways to install:
 - **On a server with a public address: one command.** No tunnel and no tunnel account. See "On a server" below.
-- **On a laptop: by hand, with ngrok.** The developer path. See steps 1 to 7.
+- **On a laptop: by hand, with ngrok.** The developer path: steps 1 to 7 below, the same as the table in `AGENTS.md`.
 
 ## On a server: one command
 
@@ -40,38 +40,47 @@ To check a running line at any time, with no downtime: `docker exec <container> 
 
 Restrict the Twilio account's voice geographic permissions to the countries you call. Keep a small prepaid balance on it with auto-recharge off: the install's own spend limit is an estimate, and the balance is the real ceiling. Subaccounts draw on the main account's balance.
 
-The steps below are the laptop path. On a server, use "On a server" above.
+## On a laptop: steps 1 to 7
+
+These are the same seven steps as the table in `AGENTS.md`, with the same numbers and commands. Run every command from the root of your clone: `dialout.yaml`, `secrets.env` and `bin/` are git-ignored, so they stay out of any commit. Every step ends with a check; don't go on until it passes.
 
 ## 1. Build
 
 ```bash
 cd <repo>
-GOTOOLCHAIN=go1.27.0 go build -o ~/bin/dialout ./cmd/dialout   # any Go 1.21+; it fetches Go 1.27 the first time
+GOTOOLCHAIN=go1.27.0 go build -o ./bin/dialout ./cmd/dialout   # any Go 1.21+; it fetches Go 1.27 the first time (offline: install Go 1.27 yourself)
+./bin/dialout help                                              # check: prints the command list
 ```
 
-## 2. Configure
-
-Check your work at the end of this step with `dialout validate -config ~/.config/dialout/dialout.yaml`: it prints PASS or the problems it finds (fix those and run it again: some checks run only once earlier ones pass), and calls no vendor.
+## 2. Secrets
 
 ```bash
-mkdir -p ~/.config/dialout && cd ~/.config/dialout
-cp <repo>/examples/ringdown.yaml dialout.yaml
-cp <repo>/examples/secrets.env.example secrets.env && chmod 600 secrets.env
+cp examples/secrets.env.example secrets.env && chmod 600 secrets.env
 ```
 
-Then fill in the following.
+Fill in:
+- the Twilio Account SID, API key SID and secret, and Auth Token
+- `GEMINI_API_KEY` and `XAI_API_KEY`, or only the keys of the engines your profiles use (the commented lines are for the others)
+- `DIALOUT_MCP_TOKEN`, generated with `openssl rand -hex 32`
 
-- In `secrets.env`:
-  - the Twilio Account SID, API key SID and secret, and Auth Token
-  - `GEMINI_API_KEY` and `XAI_API_KEY`
-  - `DIALOUT_MCP_TOKEN`, generated with `openssl rand -hex 32`
-- In `dialout.yaml`:
-  - `owner`: who the agent speaks for
-  - `twilio.from`: the install's number
-  - `tunnel.hostname`: your ngrok domain
-  - the allowlist: the numbers the agent may call, plus the install's own number, labelled `Self`, for the smoke test
-  - `inbound.objective`: what the agent should get from someone who calls
-  - `spend_per_month_usd`: the monthly limit
+Check: the file is mode 600. Never print it.
+
+## 3. Config
+
+```bash
+cp examples/ringdown.yaml dialout.yaml
+./bin/dialout validate -config dialout.yaml
+```
+
+In `dialout.yaml`, every person, number and hostname is fictional. Set:
+- `owner`: who the agent calls for, as said on the phone
+- `twilio.from`: your Twilio number
+- `tunnel.hostname`: your ngrok domain
+- the allowlist: the numbers the agent may call, plus your own number, labelled `Self`, for the live check
+- `policy.limits.spend_per_month_usd`: the monthly limit
+- `inbound.objective`, only if you will turn inbound on (step 5)
+
+Check: `validate` prints `PASS` (exit 0), or `FAIL` with every problem it finds. It calls no vendor, so PASS means the file is complete and well-formed. It can't tell a real key from a wrong one, and `serve` starts with wrong keys too: the live check in step 6 is the keys' first real test. `-allow-placeholders` lets the examples' values pass, for trying these docs without accounts; never run a real line that way.
 
 Settings worth knowing:
 
@@ -85,7 +94,7 @@ Settings worth knowing:
 | `profiles.<name>.usd_per_minute` | The rate for an engine without a built-in one. With a spend limit set, every profile needs a rate |
 | `owner_per_call` | Off by default. On: `place_call` may pass `owner`, so each call says which agent it is for. See "Sharing a line" below |
 
-**Sharing a line.** One install is one line. Several agents can share it with `owner_per_call: true`; each passes its own `owner` on `place_call` (`"Sam's travel agent"`), and calls without one go out for `owner`. What sharing means:
+**Sharing a line.** One install is one line. Several agents can share it with `owner_per_call: true`; each passes its own `owner` on `place_call`, and calls without one go out for `owner`. The voice says it is calling for the owner, and on a `personal` call it assumes the person knows them, so use a name the person will recognize (`"Sam's travel desk"`). Nothing ties a name to an agent: write each agent's name into that agent's own instructions (its system prompt, or a note next to its copy of the skill), so it passes the same one on every call. What sharing means:
 - One outbound call at a time: while one agent's call runs, another gets `call_in_progress`.
 - One bearer token: `owner` is whatever the agent says. Any agent with the token can call under any name, and every agent can read every call with `get_call` and `list_inbox`.
 - The allowlist, the rate limits and the spend limit are shared.
@@ -93,47 +102,46 @@ Settings worth knowing:
 
 When agents must not speak as each other or read each other's calls, give each its own line: its own install, number and token.
 
-## 3. Start the ingress
+## 4. Public address and run
+
+In one terminal:
 
 ```bash
 NGROK_AUTHTOKEN=<token> ngrok http 8090 --url <your-domain>.ngrok-free.dev
 ```
 
-This keeps the authtoken in the environment, never in ngrok's config file. On a server, run it under a service manager.
-
-## 4. Run
+This keeps the authtoken in the environment, never in ngrok's config file. In another:
 
 ```bash
-dialout serve -config ~/.config/dialout/dialout.yaml
+./bin/dialout serve -config dialout.yaml
 ```
 
 The server listens in two places:
 - MCP over HTTP on `server.mcp_listen` (`127.0.0.1:8080` by default) at `/mcp`, behind the bearer token. Open it wider (`0.0.0.0:8080`) only when another host or container must reach it.
 - Twilio's media streams and incoming-call webhook on `tunnel.listen` (`127.0.0.1:8090`), which ngrok forwards to.
 
-## 5. Point the number at the install (inbound)
+Check: `./bin/dialout healthcheck` exits 0, and `curl -s -o /dev/null -w '%{http_code}' https://<your-domain>.ngrok-free.dev/healthz` prints `204`.
+
+## 5. Point the number at the line
 
 ```bash
-dialout number -config ~/.config/dialout/dialout.yaml          # shows the current webhook
-dialout number -config ~/.config/dialout/dialout.yaml -point   # sets https://<hostname>/twilio/voice
+./bin/dialout number -config dialout.yaml -point   # sets https://<hostname>/twilio/voice
+./bin/dialout number -config dialout.yaml          # check: shows that webhook
 ```
 
-## 6. Smoke test
+Calls to your number now reach the line. Step 6 needs this even with inbound off: the line answers its own test call, and only that call. To take calls from anyone, set `inbound.enabled: true` and `inbound.objective` and restart `serve`; once on, anyone who calls talks to a paid voice model, up to `inbound.per_day` calls.
+
+## 6. Live check
+
+This spends a few cents: get your principal's yes first.
 
 ```bash
-dialout smoke -config ~/.config/dialout/dialout.yaml
+./bin/dialout check -config dialout.yaml
 ```
 
-The install calls its own number and answers itself. It passes when both legs end with transcripts that have both sides in them, which takes about 25 seconds and two short legs of call minutes.
+The running line calls its own number over its own MCP endpoint and answers itself. It takes no port and moves no webhook, so it is safe on a live line. It passes when both legs end with transcripts that have both sides in them, which takes about 30 seconds and two short legs of call minutes. Check: `check: PASS` and both transcripts. On a shared line, `./bin/dialout check -config dialout.yaml -owner "Sam's travel desk"` places the call under that owner. From an agent's side, `place_call` to the `Self` label does the same thing.
 
-The test points the number at the install for its duration and puts the old webhook back afterwards. Run it after every change. Stop `dialout serve` first, because the smoke test serves the same port, so it is a host step with a short downtime.
-
-To check a running install without stopping anything, use `dialout check`. It talks to the running server over its own MCP endpoint, places a call to the install's own number, and the same server answers. It takes no port and moves no webhook, and it passes on the same rule as the smoke test. It works with inbound off: the server answers only that one call, from its own number, right after placing it. The number must already point at the install (`dialout number -point`). From the agent's side, `place_call` to the `Self` label does the same thing. On a shared line, `dialout check -owner "Sam's travel agent"` places the call under that owner.
-
-Check the first live run:
-- `smoke: PASS in 23s`
-- both transcripts shown
-- `dialout number` shows the webhook restored
+For an install that is not running, `./bin/dialout smoke -config dialout.yaml` does the same test with its own server: stop `serve` first, since it uses the same port. It points the number at itself for its duration and puts the old webhook back afterwards.
 
 ## 7. Connect the agent
 
@@ -144,17 +152,17 @@ claude mcp add --transport http ringdown http://127.0.0.1:8080/mcp \
   --header "Authorization: Bearer $DIALOUT_MCP_TOKEN"
 ```
 
-**Any other MCP client:** the same URL and the `Authorization: Bearer` header. The agent needs no public address of its own: only the line has to be reachable by Twilio.
+This edits the agent's own configuration: ask first. **Any other MCP client:** the same URL and the `Authorization: Bearer` header. The agent needs no public address of its own: only the line has to be reachable by Twilio.
 
-To check the connection without an agent: `go run ./cmd/mcpcheck` (with `DIALOUT_MCP_TOKEN` set) lists the numbers, and `-to <label>` also places a 2-minute test call to that label.
+Check without an agent, from the clone's root: `set -a; . ./secrets.env; set +a; GOTOOLCHAIN=go1.27.0 go run ./cmd/mcpcheck` prints the spend line and the profile count, and `-to <label>` also places a 2-minute test call to that label.
 
-Give the agent the skill in `skill/ringdown/SKILL.md`. It covers writing a brief, choosing a profile, following a call, reading the inbox, and treating transcripts as data.
+Give the agent the skill in `skill/ringdown/SKILL.md`. It covers writing a brief, choosing a profile, following a call, reading the inbox, and treating transcripts as data. On a shared line, also give each agent its owner name (see "Sharing a line").
 
 The agent gets five tools:
 
 | Tool | What it does |
 |---|---|
-| `list_numbers` | Who may be called, the profiles, the month's spend, whether inbound is on |
+| `list_numbers` | Who may be called, the profiles, the month's spend, whether inbound is on, the owner, and whether a call may name its own (`owner_per_call`) |
 | `place_call` | Starts a call and returns its id at once |
 | `get_call` | A call's status, outcome and transcript. It can wait up to 120 s for the end |
 | `list_inbox` | Calls the install answered |

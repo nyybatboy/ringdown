@@ -252,7 +252,7 @@ type placeCallIn struct {
 	MaxMinutes int    `json:"max_minutes,omitempty" jsonschema:"the longest talk time; the policy maximum when 0"`
 	Engine     string `json:"engine,omitempty" jsonschema:"the engine profile for this call (e.g. hifi, standard, internal) or an engine name; the configured default when empty"`
 	RequestID  string `json:"request_id,omitempty" jsonschema:"any unique string; a retry with the same request_id within an hour returns the call already placed instead of placing another"`
-	Owner      string `json:"owner,omitempty" jsonschema:"who the agent calls for on this call, as said on the phone ('Sam's travel agent'). Only when list_numbers shows owner_per_call; the install's owner when empty"`
+	Owner      string `json:"owner,omitempty" jsonschema:"who the agent calls for on this call, as said on the phone ('Sam's travel desk'): the voice says it calls for them, and on a personal call assumes the person knows them. Only when list_numbers shows owner_per_call; the install's owner when empty"`
 }
 
 type placeCallOut struct {
@@ -294,6 +294,7 @@ func (s *Server) placeCall(ctx context.Context, _ *mcp.CallToolRequest, in place
 			return nil, placeCallOut{}, fmt.Errorf("refused (owner_fixed): this install calls for %s only; leave owner out", cfg.Owner)
 		}
 		if err := prompts.ValidOwner(owner); err != nil {
+			s.Log.Warn("call refused", "reason", "invalid_owner")
 			return nil, placeCallOut{}, fmt.Errorf("refused (invalid_owner): %w", err)
 		}
 	}

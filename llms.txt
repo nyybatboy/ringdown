@@ -7,7 +7,7 @@
 - [skill/ringdown/SKILL.md](skill/ringdown/SKILL.md): for an agent placing calls through a running line
 
 ## Docs
-- [docs/install.md](docs/install.md): full install, server and laptop paths, costs, data, compliance
+- [docs/install.md](docs/install.md): the same install steps as AGENTS.md in detail, plus the one-command server path, costs, data, compliance
 - [docs/errors.md](docs/errors.md): every refusal, status, end reason and outcome code, and what to do
 - [docs/reference.md](docs/reference.md): configuration, prompt templates, call policy, engines, CLI
 

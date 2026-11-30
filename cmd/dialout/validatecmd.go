@@ -25,25 +25,39 @@ func cmdValidate(args []string) int {
 		return 1
 	}
 	cfg, err := config.Load(path)
-	if err == nil && *srv {
-		err = cfg.CheckServer()
-	}
 	if err != nil {
 		fmt.Printf("FAIL: %s\n%v\n", path, err)
 		return 1
 	}
-	if ph := placeholders(cfg); len(ph) > 0 {
-		if !*allow {
-			fmt.Printf("FAIL: %s parses, but still has the examples' placeholder values:\n  - %s\n", path, strings.Join(ph, "\n  - "))
-			return 1
+	// Every problem in one pass (ringdown fork, 2026-11-30): what serve needs and the examples'
+	// placeholders together, so a fresh copy of the examples lists all its gaps at once.
+	var problems []string
+	if *srv {
+		if err := cfg.CheckServer(); err != nil {
+			problems = append(problems, err.Error())
 		}
+	}
+	ph := placeholders(cfg)
+	if !*allow {
+		problems = append(problems, ph...)
+	}
+	if len(problems) > 0 {
+		fmt.Printf("FAIL: %s parses, but:\n  - %s\n", path, strings.Join(problems, "\n  - "))
+		return 1
+	}
+	if len(ph) > 0 {
 		fmt.Printf("placeholders allowed: %s\n", strings.Join(ph, "; "))
 	}
 	if strings.HasPrefix(cfg.Server.MCPListen, ":") || strings.HasPrefix(cfg.Server.MCPListen, "0.0.0.0:") {
 		fmt.Printf("note: server.mcp_listen %s listens on every interface; the bearer token is its only guard. Use 127.0.0.1 unless another host or container must reach it.\n", cfg.Server.MCPListen)
 	}
-	fmt.Printf("PASS: %s (owner %q, number %s, %d engine profiles, inbound %v, call ceiling %d minutes)\n",
-		path, cfg.Owner, cfg.Twilio.From, len(cfg.Profiles), cfg.Inbound.Enabled, config.MaxMinutes)
+	perCall := "off"
+	if cfg.OwnerPerCall {
+		perCall = "on"
+	}
+	fmt.Printf("PASS: %s (owner %q, owner per call %s, number %s, %d engine profiles, inbound %v, call ceiling %d minutes)\n",
+		path, cfg.Owner, perCall, cfg.Twilio.From, len(cfg.Profiles), cfg.Inbound.Enabled, config.MaxMinutes)
+	fmt.Println("Keys and numbers are checked for form only, never with the vendors: dialout check is their first real test.")
 	return 0
 }
 

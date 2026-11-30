@@ -7,7 +7,7 @@
 - **MCP native.** Tools: `list_numbers`, `place_call`, `get_call`, `list_inbox`, `hang_up`, over Streamable HTTP or stdio.
 - **A policy the agent can't override.** Allowlist or open dialling, countries, number types, hours, rate limits, a monthly spend limit, and a do-not-call memory, all enforced inside the server.
 - **Inbound too.** The line can answer its own number with a standing brief ("take a message") and keep an inbox.
-- **Checks you can run.** `dialout validate` checks a config without calling anything. `dialout check` has a running line call its own number and answer itself, then prints PASS or FAIL.
+- **Checks you can run.** `dialout validate` checks a config without calling anything, and lists every problem at once. `dialout check` has a running line call its own number and answer itself, then prints PASS or FAIL.
 
 **If you are an AI agent, start with [AGENTS.md](AGENTS.md).** If you are placing calls through a line someone else installed, read [skill/ringdown/SKILL.md](skill/ringdown/SKILL.md).
 
@@ -17,9 +17,10 @@
 GOTOOLCHAIN=go1.27.0 go build -o ./bin/dialout ./cmd/dialout
 cp examples/ringdown.yaml dialout.yaml
 cp examples/secrets.env.example secrets.env && chmod 600 secrets.env   # fill in your keys
-./bin/dialout validate -config dialout.yaml                             # PASS once no placeholder is left
-ngrok http 8090 --url <your-domain>.ngrok-free.dev                       # in another terminal
+./bin/dialout validate -config dialout.yaml                             # PASS: complete and well-formed (keys are tested in check)
+NGROK_AUTHTOKEN=<token> ngrok http 8090 --url <your-domain>.ngrok-free.dev   # in another terminal
 ./bin/dialout serve -config dialout.yaml
+./bin/dialout number -config dialout.yaml -point                         # calls to your number reach the line
 ./bin/dialout check -config dialout.yaml                                 # the line calls itself (a few cents)
 ```
 
