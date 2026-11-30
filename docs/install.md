@@ -11,9 +11,9 @@ There are two ways to install:
 You need a Linux server with Docker, a public address, ports 80 and 443 free, and ssh with passwordless sudo.
 
 1. **Twilio credentials for the line.** For a first line, use the account's own SID, a Standard API key and the Auth Token. For each further line, `deploy/line/twilio-line.sh <name> <host> <secrets file>` makes a subaccount with its own key and buys a number in it (about $1.15 a month: get the owner's yes first). The values go straight into the secrets file on the server.
-2. **A folder for the line**, `deploy/lines/<line>/`:
+2. **A folder for the line**, `deploy/lines/<line>/`: copy `deploy/lines/example/` and follow its README.
    - `line.env`: the server, the folders, the container and network names, a loopback port, and the hostname.
-   - `dialout.yaml`: owner, number, allowlist, limits, profiles. Start from `examples/ringdown.yaml`.
+   - `dialout.yaml`: owner, number, allowlist, limits, profiles. Start from `examples/ringdown.yaml`, then change what a server line needs: `tunnel.hostname` equal to `LINE_HOSTNAME`, `tunnel.standing: true`, `tunnel.listen: 0.0.0.0:8090` and `server.mcp_listen: 0.0.0.0:8080`. Inside the container these must listen on every interface, or the ingress and the agent can't reach the line; the container's ports stay private (host loopback and the line's own network).
    - optional `prompt.tmpl`, and optional `secrets.sh` that prints the secrets file from a keychain.
    - The hostname can be `<line>.<the server's address with dashes>.sslip.io`, which needs no DNS setup. A domain of your own is better: sslip.io is a free service you do not control.
 3. **Install:** `deploy/line/install-line.sh <line>`. It builds the binary, ships it, starts the phone ingress (Caddy, which gets the certificate by itself), starts the line, points the number at it, and runs the live check. It is safe to run again after any change.

@@ -17,7 +17,7 @@
 GOTOOLCHAIN=go1.27.0 go build -o ./bin/dialout ./cmd/dialout
 cp examples/ringdown.yaml dialout.yaml                               # then set owner, twilio.from, tunnel.hostname, the allowlist (AGENTS.md step 3)
 cp examples/secrets.env.example secrets.env && chmod 600 secrets.env   # fill in your keys
-./bin/dialout validate -config dialout.yaml                             # PASS: complete and well-formed (keys are tested in check)
+./bin/dialout validate -config dialout.yaml                             # PASS: complete and well-formed (keys are tested in check); no accounts yet: add -allow-placeholders
 NGROK_AUTHTOKEN=<token> ngrok http 8090 --url <your-domain>.ngrok-free.dev   # in another terminal
 ./bin/dialout serve -config dialout.yaml
 ./bin/dialout number -config dialout.yaml -point                         # calls to your number reach the line
