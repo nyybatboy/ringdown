@@ -187,9 +187,11 @@ type listNumbersOut struct {
 	CallInProgress bool `json:"call_in_progress"`
 
 	// ringdown fork
-	Profiles []profileOut `json:"profiles,omitempty" jsonschema:"the engine profiles place_call accepts as engine"`
-	Spend    string       `json:"spend" jsonschema:"estimated spend this calendar month and the limit, if any; at the limit new calls are refused"`
-	Inbound  bool         `json:"inbound" jsonschema:"whether the install answers calls to its number (see list_inbox)"`
+	Profiles     []profileOut `json:"profiles,omitempty" jsonschema:"the engine profiles place_call accepts as engine"`
+	Spend        string       `json:"spend" jsonschema:"estimated spend this calendar month and the limit, if any; at the limit new calls are refused"`
+	Inbound      bool         `json:"inbound" jsonschema:"whether the install answers calls to its number (see list_inbox)"`
+	Owner        string       `json:"owner" jsonschema:"who the agent calls for, as said on the phone"`
+	OwnerPerCall bool         `json:"owner_per_call" jsonschema:"whether place_call may name a different owner for one call"`
 }
 
 type profileOut struct {
@@ -233,6 +235,7 @@ func (s *Server) listNumbers(ctx context.Context, _ *mcp.CallToolRequest, _ stru
 	slices.SortFunc(out.Profiles, func(a, b profileOut) int { return strings.Compare(a.Name, b.Name) })
 	out.Spend = spendLine(s.Index.Spent(monthStart(now, cfg.Location)), cfg.Policy.Limits.SpendPerMonth)
 	out.Inbound = cfg.Inbound.Enabled
+	out.Owner, out.OwnerPerCall = cfg.Owner, cfg.OwnerPerCall
 	return nil, out, nil
 }
 
@@ -249,6 +252,7 @@ type placeCallIn struct {
 	MaxMinutes int    `json:"max_minutes,omitempty" jsonschema:"the longest talk time; the policy maximum when 0"`
 	Engine     string `json:"engine,omitempty" jsonschema:"the engine profile for this call (e.g. hifi, standard, internal) or an engine name; the configured default when empty"`
 	RequestID  string `json:"request_id,omitempty" jsonschema:"any unique string; a retry with the same request_id within an hour returns the call already placed instead of placing another"`
+	Owner      string `json:"owner,omitempty" jsonschema:"who the agent calls for on this call, as said on the phone ('Sam's travel agent'). Only when list_numbers shows owner_per_call; the install's owner when empty"`
 }
 
 type placeCallOut struct {
@@ -283,6 +287,16 @@ func (s *Server) placeCall(ctx context.Context, _ *mcp.CallToolRequest, in place
 		s.Log.Warn("call refused", "reason", d.Reason, "detail", d.Detail)
 		return nil, placeCallOut{}, fmt.Errorf("refused (%s): %s", d.Reason, d.Detail)
 	}
+	owner := strings.TrimSpace(in.Owner)
+	if owner != "" {
+		if !cfg.OwnerPerCall {
+			s.Log.Warn("call refused", "reason", "owner_fixed")
+			return nil, placeCallOut{}, fmt.Errorf("refused (owner_fixed): this install calls for %s only; leave owner out", cfg.Owner)
+		}
+		if err := prompts.ValidOwner(owner); err != nil {
+			return nil, placeCallOut{}, fmt.Errorf("refused (invalid_owner): %w", err)
+		}
+	}
 	if s.Index.DoNotCall(d.Number) {
 		s.Log.Warn("call refused", "reason", "do_not_call", "to", d.Number)
 		return nil, placeCallOut{}, fmt.Errorf("refused (do_not_call): %s asked not to be called again; the owner can clear it", d.Number)
@@ -293,6 +307,9 @@ func (s *Server) placeCall(ctx context.Context, _ *mcp.CallToolRequest, in place
 	brief := prompts.Brief{Callee: d.Callee, Kind: d.CalleeKind, Label: d.Label, Opening: in.Opening,
 		Objective: in.Objective, Limits: in.Limits, Context: in.Context}
 	cc := s.App.CallConfig(cfg, nil, nil)
+	if owner != "" {
+		cc.Owner = owner // ringdown fork: owner_per_call
+	}
 	// ringdown fork: the engine is chosen per call.
 	if in.Engine != "" {
 		eng, v, err := s.App.EngineFor(cfg, in.Engine)
@@ -315,7 +332,7 @@ func (s *Server) placeCall(ctx context.Context, _ *mcp.CallToolRequest, in place
 	}
 	rate, _ := cfg.Rate(engine)
 	carrier := cfg.CarrierRate()
-	rec := Record{CallID: id, RequestID: in.RequestID, Direction: "outbound", Engine: engine, Status: "queued", To: d.Number, Label: d.Label, Callee: d.Callee, Kind: d.CalleeKind,
+	rec := Record{CallID: id, RequestID: in.RequestID, Direction: "outbound", Owner: cc.Owner, Engine: engine, Status: "queued", To: d.Number, Label: d.Label, Callee: d.Callee, Kind: d.CalleeKind,
 		Objective: strings.TrimSpace(in.Objective), Created: now.UTC()}
 	if err := s.Index.Add(rec); err != nil {
 		return nil, placeCallOut{}, err

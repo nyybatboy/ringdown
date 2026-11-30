@@ -199,6 +199,31 @@ func TestPlaceAndGetCall(t *testing.T) {
 	}
 }
 
+// TestOwnerPerCall: on a line several agents share (owner_per_call), place_call names who this call
+// is for; the prompt and the record carry it, and list_numbers says the line allows it.
+func TestOwnerPerCall(t *testing.T) {
+	h := newHarnessWith(t, strings.Replace(testConfig, "owner: Marco\n", "owner: Marco\nowner_per_call: true\n", 1))
+	var nums listNumbersOut
+	h.tool("list_numbers", map[string]any{}, &nums, false)
+	if nums.Owner != "Marco" || !nums.OwnerPerCall {
+		t.Errorf("list_numbers owner = %q, per call %v", nums.Owner, nums.OwnerPerCall)
+	}
+	if msg := h.tool("place_call", map[string]any{"to": "Pizzeria", "objective": "x", "owner": strings.Repeat("x", 500)}, nil, true); !strings.Contains(msg, "invalid_owner") {
+		t.Errorf("a long owner: %s", msg)
+	}
+	var placed placeCallOut
+	h.tool("place_call", map[string]any{"to": "Marco (mobile)", "objective": "x", "owner": " Sam's travel agent "}, &placed, false)
+	var rec Record
+	h.tool("get_call", map[string]any{"call_id": placed.CallID}, &rec, false)
+	h.mu.Lock()
+	c := h.configs[0]
+	h.mu.Unlock()
+	if c.Owner != "Sam's travel agent" || rec.Owner != "Sam's travel agent" {
+		t.Errorf("config owner %q, record owner %q", c.Owner, rec.Owner)
+	}
+	close(h.release)
+}
+
 func TestRefusals(t *testing.T) {
 	h := newHarness(t)
 	for _, c := range []struct {
@@ -210,7 +235,8 @@ func TestRefusals(t *testing.T) {
 		{map[string]any{"to": "Pizzeria", "objective": " "}, "invalid_objective"},
 		{map[string]any{"to": "Pizzeria", "objective": "x", "kind": "friend"}, "invalid_kind"},
 		{map[string]any{"to": "Pizzeria", "objective": "x", "max_minutes": 121}, "invalid_duration"},
-		{map[string]any{"to": "Pizzeria", "objective": "x", "voice": "matthew"}, "voice"}, // not the caller's choice
+		{map[string]any{"to": "Pizzeria", "objective": "x", "voice": "matthew"}, "voice"},   // not the caller's choice
+		{map[string]any{"to": "Pizzeria", "objective": "x", "owner": "Sam"}, "owner_fixed"}, // owner_per_call is off
 	} {
 		if msg := h.tool("place_call", c.args, nil, true); !strings.Contains(msg, c.want) {
 			t.Errorf("%v: %s, want %s", c.args, msg, c.want)

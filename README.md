@@ -28,7 +28,7 @@ On a server with a public address, `deploy/line/install-line.sh <line>` does it 
 ## Status
 
 Early: a preview. Known limits:
-- Gemini Live sessions end at about 10 minutes, which ends the call; use a Grok profile for long calls. The hard ceiling for any call is 2 hours.
+- Gemini Live retires each connection after about 10 minutes; the gemini engine resumes the session on a new connection, so calls run to the hard ceiling of 2 hours.
 - It can't press keys in phone menus (DTMF) yet.
 - One outbound and one inbound call at a time per line.
 

@@ -4,6 +4,7 @@
 # the environment. Every other key keeps dialout's default: dialout.example.yaml lists them all.
 
 owner: Sam                         # who the agent calls for, as said on the phone
+# owner_per_call: true             # several agents share this line: place_call may name who one call is for
 timezone: America/New_York
 secrets_file: secrets.env
 

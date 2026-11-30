@@ -6,6 +6,7 @@
 # or gives another default.
 
 owner: Alex                            # example. Who the agent calls for, as said on the phone; one line, ≤ 80 characters
+owner_per_call: false                  # true: several agents share this line, and place_call may pass owner (who one call is for). See docs/install.md, "Sharing a line"
 timezone: Europe/London                # example. For the date in the prompt and the calling hours; default: the machine's
 secrets_file: secrets.env              # example. Optional KEY=VALUE file, relative to this one; the environment wins
 

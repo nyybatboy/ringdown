@@ -41,6 +41,7 @@ func cmdCheck(args []string) int {
 	to := fl.String("to", "", "the allowlist label of the install's own number (default: the entry matching twilio.from)")
 	url := fl.String("url", "", "the MCP endpoint (default: server.mcp_listen on this machine)")
 	timeout := fl.Duration("timeout", 4*time.Minute, "give up after this long")
+	owner := fl.String("owner", "", "who the outbound leg calls for (lines with owner_per_call only)")
 	if err := fl.Parse(args); err != nil {
 		return 2
 	}
@@ -135,7 +136,7 @@ func cmdCheck(args []string) int {
 	}
 	if err := tool("place_call", map[string]any{"to": target, "objective": server.SmokeObjective, "max_minutes": 2,
 		"engine": *engine, "callee": "whoever answers", "kind": "business", "context": server.SmokeContext,
-		"request_id": fmt.Sprintf("check-%d", started.UnixNano())}, &placed); err != nil {
+		"request_id": fmt.Sprintf("check-%d", started.UnixNano()), "owner": *owner}, &placed); err != nil {
 		return fail("%v", err)
 	}
 	get := func(id string) (server.Record, error) {

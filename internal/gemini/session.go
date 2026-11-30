@@ -22,7 +22,13 @@ import (
 // events; the methods that send are safe to call from any goroutine.
 type Session struct {
 	ctx context.Context
-	ws  *websocket.Conn
+
+	wsMu         sync.RWMutex
+	ws           *websocket.Conn
+	redial       func(ctx context.Context, handle string) (*websocket.Conn, error) // nil: no resumption
+	resumeHandle string                                                            // the latest resumable handle Google sent; reader goroutine only
+	goAway       bool                                                              // Google announced the connection's end; reader goroutine only
+	Resumes      int                                                               // connections replaced during the call (ringdown fork, 2026-11-24)
 
 	events    chan voice.Event
 	abort     chan struct{}
@@ -43,9 +49,10 @@ type Session struct {
 	Trace func(kind string, raw []byte) // every server message, for probes; nil: none
 }
 
-func newSession(ctx context.Context, ws *websocket.Conn) *Session {
+func newSession(ctx context.Context, ws *websocket.Conn,
+	redial func(ctx context.Context, handle string) (*websocket.Conn, error)) *Session {
 	s := &Session{
-		ctx: ctx, ws: ws, dec: newDecimator(),
+		ctx: ctx, ws: ws, redial: redial, dec: newDecimator(),
 		events: make(chan voice.Event, 64), abort: make(chan struct{}), done: make(chan struct{}),
 		usage: voice.Usage{},
 	}
@@ -55,8 +62,61 @@ func newSession(ctx context.Context, ws *websocket.Conn) *Session {
 
 func (s *Session) Events() <-chan voice.Event { return s.events }
 
+// DropConnection cuts the current connection as Google would, for probes that test resumption.
+func (s *Session) DropConnection() { s.conn().CloseNow() }
+
+// ResumeCount is how many times the call moved to a new connection (read it after the call).
+func (s *Session) ResumeCount() int { return s.Resumes }
+
+func (s *Session) conn() *websocket.Conn {
+	s.wsMu.RLock()
+	defer s.wsMu.RUnlock()
+	return s.ws
+}
+
+// ResumeTries is how many times a dropped or retiring connection is redialled before the call ends.
+var ResumeTries = 3
+
+// resume replaces old with a connection that resumes the session from the latest handle. Audio the
+// caller speaks while it reconnects (well under a second when it goes well) is dropped. The
+// agent's turn in progress, if any, is closed: Google does not hand out a handle mid-generation,
+// so the resumed session starts from before it.
+func (s *Session) resume(old *websocket.Conn) bool {
+	if s.redial == nil || s.resumeHandle == "" {
+		return false
+	}
+	for i := 0; i < ResumeTries && !s.aborted() && !s.ended.Load(); i++ {
+		if i > 0 {
+			time.Sleep(time.Duration(i) * 500 * time.Millisecond)
+		}
+		nws, err := s.redial(s.ctx, s.resumeHandle)
+		if err != nil {
+			continue
+		}
+		s.wsMu.Lock()
+		if s.aborted() || s.ended.Load() {
+			s.wsMu.Unlock()
+			nws.CloseNow()
+			return false
+		}
+		s.ws = nws
+		s.wsMu.Unlock()
+		old.CloseNow()
+		s.Resumes++
+		_ = s.flushAgent()
+		if s.speaking {
+			s.speaking = false
+			s.dec = newDecimator()
+			s.odd = nil
+			_ = s.emit(voice.TurnEnd{})
+		}
+		return true
+	}
+	return false
+}
+
 // SendAudio streams the callee's 8 kHz PCM as little-endian 16-bit.
-func (s *Session) SendAudio(pcm []int16) error {
+func (s *Session) SendAudio(pcm []int16) error { // dropped silently while the connection is replaced
 	return s.send(map[string]any{"realtimeInput": map[string]any{"audio": map[string]any{
 		"data": base64.StdEncoding.EncodeToString(audio.PCMToLE16(nil, pcm)), "mimeType": "audio/pcm;rate=8000",
 	}}})
@@ -83,15 +143,16 @@ func (s *Session) End() error {
 		s.ended.Store(true)
 		go func() {
 			silence := base64.StdEncoding.EncodeToString(audio.PCMToLE16(nil, make([]int16, 6400)))
-			_ = writeJSON(s.ctx, s.ws, map[string]any{"realtimeInput": map[string]any{"audio": map[string]any{
+			ws := s.conn()
+			_ = writeJSON(s.ctx, ws, map[string]any{"realtimeInput": map[string]any{"audio": map[string]any{
 				"data": silence, "mimeType": "audio/pcm;rate=8000"}}})
-			_ = writeJSON(s.ctx, s.ws, map[string]any{"realtimeInput": map[string]any{"audioStreamEnd": true}})
+			_ = writeJSON(s.ctx, ws, map[string]any{"realtimeInput": map[string]any{"audioStreamEnd": true}})
 			select {
 			case <-time.After(EndWait):
 			case <-s.done:
 			case <-s.abort:
 			}
-			s.ws.Close(websocket.StatusNormalClosure, "call over")
+			s.conn().Close(websocket.StatusNormalClosure, "call over")
 		}()
 	})
 	return nil
@@ -100,8 +161,10 @@ func (s *Session) End() error {
 func (s *Session) Close() error {
 	s.closeOnce.Do(func() {
 		s.ended.Store(true)
+		s.wsMu.Lock()
 		close(s.abort)
-		s.ws.CloseNow()
+		s.wsMu.Unlock()
+		s.conn().CloseNow()
 	})
 	<-s.done
 	return s.err
@@ -120,7 +183,7 @@ func (s *Session) send(v any) error {
 	if s.ended.Load() {
 		return voice.ErrClosed
 	}
-	if err := writeJSON(s.ctx, s.ws, v); err != nil {
+	if err := writeJSON(s.ctx, s.conn(), v); err != nil {
 		if s.ended.Load() {
 			return voice.ErrClosed
 		}
@@ -150,8 +213,13 @@ func (s *Session) read() {
 		}
 	}()
 	for {
-		_, data, err := s.ws.Read(s.ctx)
+		ws := s.conn()
+		_, data, err := ws.Read(s.ctx)
 		if err != nil {
+			// Google ends every connection after about 10 minutes: carry the call on a new one.
+			if !s.aborted() && !s.ended.Load() && s.ctx.Err() == nil && s.resume(ws) {
+				continue
+			}
 			if !(s.aborted() || s.ended.Load() || websocket.CloseStatus(err) == websocket.StatusNormalClosure) {
 				var ce websocket.CloseError
 				if errors.As(err, &ce) {
@@ -167,6 +235,14 @@ func (s *Session) read() {
 				s.err = err
 			}
 			return
+		}
+		// goAway: move now, while the old connection still works. If no move is possible yet
+		// (no handle), keep reading; the read error above tries again when it drops.
+		if s.goAway {
+			s.goAway = false
+			if !s.ended.Load() {
+				s.resume(ws)
+			}
 		}
 	}
 }
@@ -202,6 +278,13 @@ type message struct {
 			Args json.RawMessage `json:"args"`
 		} `json:"functionCalls"`
 	} `json:"toolCall"`
+	SessionResumptionUpdate *struct {
+		NewHandle string `json:"newHandle"`
+		Resumable bool   `json:"resumable"`
+	} `json:"sessionResumptionUpdate"`
+	GoAway *struct {
+		TimeLeft string `json:"timeLeft"`
+	} `json:"goAway"`
 	UsageMetadata *struct {
 		PromptTokenCount   int `json:"promptTokenCount"`
 		ResponseTokenCount int `json:"responseTokenCount"`
@@ -216,6 +299,12 @@ func (s *Session) handle(data []byte) error {
 	}
 	if s.Trace != nil {
 		s.Trace(kindOf(data), data)
+	}
+	if u := m.SessionResumptionUpdate; u != nil && u.Resumable && u.NewHandle != "" {
+		s.resumeHandle = u.NewHandle
+	}
+	if m.GoAway != nil {
+		s.goAway = true
 	}
 	if sc := m.ServerContent; sc != nil {
 		if t := sc.InputTranscription; t != nil {

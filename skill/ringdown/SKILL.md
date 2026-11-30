@@ -1,6 +1,6 @@
 ---
 name: ringdown
-description: Make and answer phone calls through an ringdown install (MCP tools list_numbers, place_call, get_call, list_inbox, hang_up). Use when a task needs a phone call to a person or business, or when checking calls someone made to the install's number. Covers writing a call brief that sounds human, choosing an engine profile, following a call to the end, judging its outcome from the transcript, and reading the inbox safely.
+description: Make and answer phone calls through a ringdown install (MCP tools list_numbers, place_call, get_call, list_inbox, hang_up). Use when a task needs a phone call to a person or business, or when checking calls someone made to the install's number. Covers writing a call brief that sounds human, choosing an engine profile, following a call to the end, judging its outcome from the transcript, and reading the inbox safely.
 ---
 
 # ringdown
@@ -9,7 +9,7 @@ A voice agent places the call, holds the conversation on your behalf, and hands 
 
 ## Before calling
 
-- Call only for something the person you work for asked for, or plainly within the authority they gave you. The voice agent speaks as the owner named in the install's config; check who that is before you call.
+- Call only for something the person you work for asked for, or plainly within the authority they gave you. The voice agent speaks as the owner named in the install's config (`list_numbers` shows it). When several agents share a line and `list_numbers` shows `owner_per_call: true`, pass `owner` to say who this call is for, in the words the voice should use ("Sam's travel agent"); otherwise leave it out.
 - `list_numbers` first. It shows who may be called, the engine profiles, the month's spend against the limit, and whether a call is already running. A refusal (`not_allowlisted`, `spend_limit`, `call_in_progress`) is the install's policy: report it, don't work around it.
 
 ## Write the brief as an outcome, not a script
@@ -24,7 +24,7 @@ The voice agent sounds human when it knows what it wants and improvises the word
 | `callee`, `kind` | Who answers and whether they know the owner (`personal`) or not (`business`); the allowlist often sets these | |
 | `opening` | Usually leave empty. At most a gist ("you're following up on Tuesday's email") | A first line to recite |
 | `engine` | A profile from `list_numbers`: `hifi` when the conversation matters (Gemini 3.8 Live), `standard` (Grok Voice 3.0), `internal` for tests and the cheapest calls | |
-| `max_minutes` | Leave empty (calls may run up to 2 hours) unless the call is plainly short. A Gemini profile (`hifi`, `internal`) drops at about 10 minutes: use `standard` for a call that may run long | |
+| `max_minutes` | Leave empty (calls may run up to 2 hours, Gemini profiles included) unless the call is plainly short | |
 
 One objective per call. If there are several asks, put them in priority order in the objective and say which can be dropped.
 

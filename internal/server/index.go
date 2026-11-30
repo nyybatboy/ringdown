@@ -24,6 +24,7 @@ type Record struct {
 	CallID       string               `json:"call_id"`
 	RequestID    string               `json:"request_id,omitempty" jsonschema:"place_call's request_id, when given"`
 	Direction    string               `json:"direction,omitempty" jsonschema:"outbound (placed by place_call) or inbound (someone called the install's number)"`
+	Owner        string               `json:"owner,omitempty" jsonschema:"outbound: who the agent called for"`
 	From         string               `json:"from,omitempty" jsonschema:"inbound: the caller's number as the carrier gave it; it can be faked"`
 	Engine       string               `json:"engine,omitempty" jsonschema:"the profile or engine that held the call"`
 	CostUSD      float64              `json:"cost_usd,omitempty" jsonschema:"estimated: talk minutes times the carrier's and the engine's rates"`

@@ -1070,6 +1070,45 @@ func TestInboundAnswer(t *testing.T) {
 	}
 }
 
+// TestOutcomeQuietCuesBeforeHangUp: report_outcome while setting the callee a task (no question
+// mark), with no end_call, doesn't hang up when the callee goes quiet to think: the agent gets the
+// quiet cue, the callee's answer keeps the call going, and only a quiet spell after a second cue
+// with nothing from the callee drops the line (a live call, 2026-11-30, dropped 5 s after the
+// agent's last prompt).
+func TestOutcomeQuietCuesBeforeHangUp(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	cfg := h.config()
+	cfg.Engine = closingEngine{cfg.Engine, prompts.WithGoodbye}
+	resCh := startCall(h, ctx, cfg, params())
+	form := <-h.created
+	h.answer(ctx, form.Get("Twiml"), "CA1", true)
+	h.sonic.waitInput(t, func(name string, b map[string]any) bool { return name == "textInput" })
+	h.sonic.say("a1", 1600, "Before we finish, try your closing line once.")
+	h.sonic.tool("t1", "report_outcome", `{"result":"success","summary":"Drill done."}`)
+	quietCue := func(name string, b map[string]any) bool {
+		return name == "textInput" && b["content"] == builtinCues.Quiet
+	}
+	h.sonic.waitInput(t, quietCue) // OutcomeIdle (300 ms here) of quiet: a cue, not a hang-up
+	select {
+	case res := <-resCh:
+		t.Fatalf("hung up while the callee was thinking: %+v", res)
+	case <-time.After(150 * time.Millisecond):
+	}
+	h.sonic.hear("c1", "Okay, here goes: who runs the program?")
+	h.sonic.say("a2", 1600, "Good, that works.")
+	h.sonic.waitInput(t, quietCue) // quiet again: a fresh cue, since the callee spoke after the first
+	cued := time.Now()
+	go h.sonic.endsWhenClosed(t)
+	res := waitResult(t, resCh)
+	if res.EndReason != "outcome_without_end_call" {
+		t.Fatalf("end reason = %q, want outcome_without_end_call", res.EndReason)
+	}
+	if d := time.Since(cued); d < 250*time.Millisecond { // OutcomeIdle is 300 ms here
+		t.Fatalf("hung up %v after the cue: the agent had no time to answer it", d)
+	}
+}
+
 // TestOutcomeIdleHeldOnQuestion: report_outcome while asking, with no end_call, waits for the
 // answer instead of hanging up after OutcomeIdle (the first test of a live line, 2026-11-16).
 func TestOutcomeIdleHeldOnQuestion(t *testing.T) {

@@ -30,6 +30,7 @@ func main() {
 	out := flag.String("out", "", "write the agent's 8 kHz PCM here (raw s16le)")
 	trace := flag.Bool("trace", false, "print every server event type")
 	wait := flag.Duration("wait", 25*time.Second, "how long to run")
+	dropAt := flag.Duration("drop", 0, "gemini: cut the connection at this time to test resumption, then ask what was said")
 	voiceFlag := flag.String("voice", "", "the engine's voice (default: the profile's)")
 	flag.Parse()
 
@@ -116,12 +117,25 @@ func main() {
 	firstAudio, turns, samples := false, 0, 0
 	var calleeEnd time.Time
 	deadline := time.After(*wait)
+	if d, ok := sess.(interface{ DropConnection() }); ok && *dropAt > 0 {
+		go func() {
+			time.Sleep(*dropAt)
+			fmt.Println(at(), "dropping the connection")
+			d.DropConnection()
+			time.Sleep(3 * time.Second)
+			fmt.Println(at(), "asking about the earlier turn")
+			_ = sess.Cue("Before we go on: in one short sentence, what did you just ask me a moment ago?", true)
+		}()
+	}
 	for {
 		select {
 		case <-deadline:
 			stop()
 			_ = sess.End()
 			fmt.Println(at(), "done:", turns, "turns,", float64(samples)/8000, "s of agent audio")
+			if r, ok := sess.(interface{ ResumeCount() int }); ok {
+				fmt.Println(at(), "connections resumed:", r.ResumeCount())
+			}
 			return
 		case ev, ok := <-sess.Events():
 			if !ok {

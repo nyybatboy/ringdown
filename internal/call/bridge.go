@@ -52,6 +52,7 @@ type bridge struct {
 
 	wrapDue, wrapSent bool
 	outcomeAt         time.Time
+	quietCueAt        time.Time // the quiet cue went out (report_outcome, no end_call, the line went quiet)
 	endCallAt         time.Time
 	audioAfterEnd     bool
 	turnEndAfterEnd   bool
@@ -529,8 +530,18 @@ func (b *bridge) closingDue(now time.Time) string {
 	if b.r.res.Outcome != nil && b.askedLast() && now.Sub(b.outcomeAt) < t.EndMax {
 		return ""
 	}
-	if b.r.res.Outcome != nil && b.silent(now) && now.Sub(later(later(b.outcomeAt, b.lastAudio), b.lastCallee)) >= t.OutcomeIdle {
-		return "outcome_without_end_call"
+	// An outcome is a record, not a hang-up: only end_call ends the call. When the line goes quiet
+	// after one, the agent is asked to close or check in, and the line drops only if a second quiet
+	// spell follows with nothing from the callee (a live call, 2026-11-30: the agent reported its
+	// outcome while setting the callee a last task, and the line dropped 5 s later as he thought).
+	// The quiet clock restarts at the cue, so the agent has time to answer it.
+	quietSince := later(later(later(b.outcomeAt, b.lastAudio), b.lastCallee), b.quietCueAt)
+	if b.r.res.Outcome != nil && b.silent(now) && now.Sub(quietSince) >= t.OutcomeIdle {
+		if !b.quietCueAt.IsZero() && !b.lastCallee.After(b.quietCueAt) {
+			return "outcome_without_end_call"
+		}
+		b.quietCueAt = now
+		b.cue(b.r.vc.Prompt.Cues.Quiet, true)
 	}
 	return ""
 }

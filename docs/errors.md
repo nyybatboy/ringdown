@@ -25,6 +25,8 @@ A refused call never rings anyone. The error text is `refused (<code>): <detail>
 | `invalid_objective`, `invalid_context`, `invalid_limits`, `invalid_opening`, `invalid_callee` | A brief field is empty when required, or longer than the line allows | Shorten it; the limits are in the config's `policy.limits.*_chars` |
 | `invalid_kind` | `kind` is not `business` or `personal` | Use one of those, or leave it out |
 | `invalid_duration` | `max_minutes` is negative or more than 120 | Leave it out, or pass 1 to 120 |
+| `owner_fixed` | `owner` was given, but this install always calls for its configured owner (`list_numbers` shows `owner_per_call: false`) | Leave `owner` out; the call goes out under the install's owner |
+| `invalid_owner` | `owner` is empty after trimming or longer than the line allows | Shorten it |
 
 Retrying with the same `request_id` within an hour returns the call already placed instead of placing another. Use it whenever a retry might duplicate a call.
 
@@ -46,7 +48,7 @@ Retrying with the same `request_id` within an hour returns the call already plac
 |---|---|---|
 | `end_call` | The agent ended it normally after the goodbye | Yes, after reading the transcript |
 | `end_call_without_goodbye`, `end_call_goodbye_too_long` | The agent ended it, but the close was abrupt or ran long | Read the transcript's last turns |
-| `outcome_without_end_call` | The agent reported an outcome and the line went quiet, so the server closed it | Usually yes |
+| `outcome_without_end_call` | The agent reported an outcome but never called end_call; the line went quiet, the agent was asked to close or check in, and it stayed quiet with nothing from the other side, so the server closed it | Usually yes |
 | `agent_closed` | The engine closed the conversation itself | Read the transcript |
 | `callee_hung_up` | The other person hung up | Check whether the objective was met before they did |
 | `hung_up_on_request` | Your `hang_up` | n/a |

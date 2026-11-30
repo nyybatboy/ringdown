@@ -37,6 +37,7 @@ const (
 	BlockCueFinal         = "cue.final"
 	BlockCueNotOver       = "cue.not_over" // ringdown fork: the hang-up guard
 	BlockCueAnswer        = "cue.answer"   // ringdown fork: an inbound call was just picked up
+	BlockCueQuiet         = "cue.quiet"    // ringdown fork: quiet after report_outcome, no end_call
 	BlockNextEndCall      = "tool.next.end_call"
 	BlockNextGoodbye      = "tool.next.goodbye"
 	BlockReportOutcome    = "tool.report_outcome"
@@ -59,7 +60,7 @@ var WatchdogQuestions = []string{QVoicemail, QHostile}
 
 var blocks = func() []string {
 	b := []string{
-		BlockSystem, BlockToolsThenGoodbye, BlockWithGoodbye, BlockCueOpening, BlockCueWrapUp, BlockCueFinal, BlockCueNotOver, BlockCueAnswer,
+		BlockSystem, BlockToolsThenGoodbye, BlockWithGoodbye, BlockCueOpening, BlockCueWrapUp, BlockCueFinal, BlockCueNotOver, BlockCueAnswer, BlockCueQuiet,
 		BlockNextEndCall, BlockNextGoodbye, BlockReportOutcome, BlockResult, BlockSummary, BlockDetails,
 		BlockEndCall, BlockReason,
 	}
@@ -131,6 +132,7 @@ type Cues struct {
 	Final   string // at the time limit
 	NotOver string // ringdown fork: the agent ended the call but the callee kept talking
 	Answer  string // ringdown fork: an inbound call was just picked up
+	Quiet   string // ringdown fork: the line went quiet after report_outcome, with no end_call
 }
 
 // Question is one of the watchdog's yes/no questions.
@@ -320,7 +322,7 @@ func (s *Set) Render(c Closing, v Vars) (*Rendered, error) {
 	v.Closing = exec(closing, false)
 	r := &Rendered{
 		System: exec(BlockSystem, false),
-		Cues:   Cues{Opening: exec(BlockCueOpening, true), WrapUp: exec(BlockCueWrapUp, true), Final: exec(BlockCueFinal, true), NotOver: exec(BlockCueNotOver, true), Answer: exec(BlockCueAnswer, true)},
+		Cues:   Cues{Opening: exec(BlockCueOpening, true), WrapUp: exec(BlockCueWrapUp, true), Final: exec(BlockCueFinal, true), NotOver: exec(BlockCueNotOver, true), Answer: exec(BlockCueAnswer, true), Quiet: exec(BlockCueQuiet, true)},
 		Hints:  Hints{EndCall: exec(BlockNextEndCall, true), Goodbye: exec(BlockNextGoodbye, true)},
 		Tools: ToolTexts{
 			ReportOutcome: exec(BlockReportOutcome, false), Result: exec(BlockResult, false),

@@ -33,17 +33,20 @@ const DataEnv = "DIALOUT_DATA"
 
 // Config is dialout.yaml.
 type Config struct {
-	Owner       string   `yaml:"owner"`        // who the agent calls for, as said on the phone
-	Timezone    string   `yaml:"timezone"`     // for the date in the prompt; the machine's when empty
-	SecretsFile string   `yaml:"secrets_file"` // KEY=VALUE file loaded into the environment first
-	Twilio      Twilio   `yaml:"twilio"`
-	Engine      Engine   `yaml:"engine"`
-	Prompt      Prompt   `yaml:"prompt"`
-	Tunnel      Tunnel   `yaml:"tunnel"`
-	Storage     Storage  `yaml:"storage"`
-	Server      Server   `yaml:"server"`
-	Watchdog    Watchdog `yaml:"watchdog"`
-	Policy      Policy   `yaml:"policy"`
+	Owner string `yaml:"owner"` // who the agent calls for, as said on the phone
+	// ringdown fork: place_call may name a different owner for one call (several agents share
+	// one line). Off by default, so a line whose owner is a fixed identity keeps it.
+	OwnerPerCall bool     `yaml:"owner_per_call"`
+	Timezone     string   `yaml:"timezone"`     // for the date in the prompt; the machine's when empty
+	SecretsFile  string   `yaml:"secrets_file"` // KEY=VALUE file loaded into the environment first
+	Twilio       Twilio   `yaml:"twilio"`
+	Engine       Engine   `yaml:"engine"`
+	Prompt       Prompt   `yaml:"prompt"`
+	Tunnel       Tunnel   `yaml:"tunnel"`
+	Storage      Storage  `yaml:"storage"`
+	Server       Server   `yaml:"server"`
+	Watchdog     Watchdog `yaml:"watchdog"`
+	Policy       Policy   `yaml:"policy"`
 	// Profiles are named engine choices a call can pick (ringdown fork): hifi, standard,
 	// internal, or any name. A profile overrides the engine's settings for that call only.
 	Profiles map[string]Profile `yaml:"profiles"`

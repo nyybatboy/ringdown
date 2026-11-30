@@ -34,7 +34,7 @@ type Timing struct {
 	EndNoAudio      time.Duration // after end_call: hang up if no goodbye has started by then
 	HangupGrace     time.Duration // after end_call: the agent silent this long, with no callee speech, before the line drops
 	EndMax          time.Duration // after end_call: hang up in any case
-	OutcomeIdle     time.Duration // report_outcome without end_call: hang up after this much silence
+	OutcomeIdle     time.Duration // report_outcome without end_call: this much silence cues the agent to close or check in; the same again, with nothing from the callee, hangs up
 	Overtime        time.Duration // at the limit: time to answer the final cue before the line drops
 	Drain           time.Duration // after the hang-up: wait this long for Sonic's last transcripts
 	TimeLimitMargin time.Duration // Twilio's TimeLimit is the maximum plus this (a backstop, > Overtime)
@@ -59,9 +59,11 @@ func DefaultTiming() Timing {
 		// still asking a question, and the line dropped on the callee mid-conversation.
 		// 3 s since a live test (2026-11-16): an agent that left a message and called end_call at
 		// once hung up before the other side could say "got it".
-		HangupGrace:     3 * time.Second,
-		EndMax:          20 * time.Second,
-		OutcomeIdle:     5 * time.Second,
+		HangupGrace: 3 * time.Second,
+		EndMax:      20 * time.Second,
+		// ringdown fork: 10 s, not 5 s, and a check-in cue before any hang-up (closingDue). At 5 s
+		// a live call dropped while the callee was thinking about the agent's last prompt.
+		OutcomeIdle:     10 * time.Second,
 		Overtime:        10 * time.Second,
 		Drain:           5 * time.Second,
 		TimeLimitMargin: 15 * time.Second,

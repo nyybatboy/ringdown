@@ -92,7 +92,10 @@ func or(a, b string) string {
 }
 
 // Dial opens the WebSocket, sends the setup and waits for setupComplete. The key goes in a
-// header, never the URL.
+// header, never the URL. ringdown fork (2026-11-24): every session asks for resumption handles
+// and sliding-window context compression, and the session redials with the latest handle when
+// Google sends goAway or drops the connection (about every 10 minutes), so a call is not capped by
+// one connection's lifetime or the 15-minute audio-session limit.
 func (e *Engine) Dial(ctx context.Context, c voice.Config) (voice.Session, error) {
 	if c.Prompt == nil {
 		var err error
@@ -100,6 +103,18 @@ func (e *Engine) Dial(ctx context.Context, c voice.Config) (voice.Session, error
 			return nil, err
 		}
 	}
+	ws, err := e.connect(ctx, c, "")
+	if err != nil {
+		return nil, err
+	}
+	return newSession(ctx, ws, func(ctx context.Context, handle string) (*websocket.Conn, error) {
+		return e.connect(ctx, c, handle)
+	}), nil
+}
+
+// connect opens one connection: a new session when handle is empty, else a resumption of it. The
+// full setup goes every time (Google's docs neither require nor forbid it on resume).
+func (e *Engine) connect(ctx context.Context, c voice.Config, handle string) (*websocket.Conn, error) {
 	base := strings.TrimRight(or(e.BaseURL, DefaultBaseURL), "/")
 	url := base + "/ws/google.ai.generativelanguage." + or(e.APIVersion, DefaultAPIVersion) +
 		".GenerativeService.BidiGenerateContent"
@@ -108,7 +123,7 @@ func (e *Engine) Dial(ctx context.Context, c voice.Config) (voice.Session, error
 		return nil, fmt.Errorf("gemini: %w", err)
 	}
 	ws.SetReadLimit(16 << 20)
-	if err := writeJSON(ctx, ws, e.setup(c)); err != nil {
+	if err := writeJSON(ctx, ws, e.setup(c, handle)); err != nil {
 		ws.CloseNow()
 		return nil, err
 	}
@@ -117,6 +132,7 @@ func (e *Engine) Dial(ctx context.Context, c voice.Config) (voice.Session, error
 	for {
 		_, data, err := ws.Read(cctx)
 		if err != nil {
+			ws.CloseNow()
 			if cs := websocket.CloseStatus(err); cs != -1 {
 				var ce websocket.CloseError
 				errors.As(err, &ce)
@@ -127,13 +143,13 @@ func (e *Engine) Dial(ctx context.Context, c voice.Config) (voice.Session, error
 		var m map[string]json.RawMessage
 		if json.Unmarshal(data, &m) == nil {
 			if _, ok := m["setupComplete"]; ok {
-				return newSession(ctx, ws), nil
+				return ws, nil
 			}
 		}
 	}
 }
 
-func (e *Engine) setup(c voice.Config) map[string]any {
+func (e *Engine) setup(c voice.Config, handle string) map[string]any {
 	var decls []map[string]any
 	for _, t := range voice.ToolSpecs(c.Prompt.Tools) {
 		decls = append(decls, map[string]any{
@@ -149,8 +165,14 @@ func (e *Engine) setup(c voice.Config) map[string]any {
 	if e.SilenceMs > 0 {
 		aad["silenceDurationMs"] = e.SilenceMs
 	}
+	resume := map[string]any{}
+	if handle != "" {
+		resume["handle"] = handle
+	}
 	return map[string]any{"setup": map[string]any{
-		"model": "models/" + or(e.Model, DefaultModel),
+		"model":                    "models/" + or(e.Model, DefaultModel),
+		"sessionResumption":        resume,
+		"contextWindowCompression": map[string]any{"slidingWindow": map[string]any{}},
 		"generationConfig": map[string]any{
 			"responseModalities": []string{"AUDIO"},
 			"speechConfig":       map[string]any{"voiceConfig": map[string]any{"prebuiltVoiceConfig": map[string]any{"voiceName": c.Voice}}},

@@ -33,7 +33,7 @@ func TestBuiltinSystem(t *testing.T) {
 		"You're on a phone call for Mario. It's Friday, October 23, 6:30 PM.\nYou're talking with Joe's Diner. They don't know Mario.\n\n",
 		"What you want to come away with: A table for 4 on Friday at 8 pm.\nYour room to decide (yours to know, not to recite): Between 7:30 and 9 pm is fine. No deposit.\nUseful to know: The booking is under Rossi.\nA way in, if it fits (your own words): Hi, I'd like to book a table.\n\n",
 		"say you're an assistant calling for Mario.",
-		"act on them without mentioning them. Together with your goodbye, in the same turn,",
+		"act on them without mentioning them. They decide when the call is over: when you think you're done, ask if there's anything else before you say goodbye. Together with your goodbye, in the same turn,",
 	} {
 		if !strings.Contains(full, want) {
 			t.Errorf("prompt lacks %q:\n%s", want, full)
@@ -43,7 +43,7 @@ func TestBuiltinSystem(t *testing.T) {
 	bare := render(t, Builtin(), ToolsThenGoodbye, Vars{Owner: "Mario", Now: friday, Brief: Brief{Objective: "Ask what time he arrives."}}).System
 	for _, want := range []string{
 		"6:30 PM.\n\nWhat you want to come away with: Ask what time he arrives.\n\nBe a real person", // no empty lines
-		"act on them without mentioning them. To close, first record the outcome with report_outcome",
+		"before you say goodbye. To close, first record the outcome with report_outcome",
 	} {
 		if !strings.Contains(bare, want) {
 			t.Errorf("prompt lacks %q:\n%s", want, bare)

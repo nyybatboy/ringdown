@@ -51,7 +51,7 @@ GOTOOLCHAIN=go1.27.0 go build -o ~/bin/dialout ./cmd/dialout   # any Go 1.21+; i
 
 ## 2. Configure
 
-Check your work at the end of this step with `dialout validate -config ~/.config/dialout/dialout.yaml`: it prints PASS or every problem it finds, and calls no vendor.
+Check your work at the end of this step with `dialout validate -config ~/.config/dialout/dialout.yaml`: it prints PASS or the problems it finds (fix those and run it again: some checks run only once earlier ones pass), and calls no vendor.
 
 ```bash
 mkdir -p ~/.config/dialout && cd ~/.config/dialout
@@ -83,6 +83,15 @@ Settings worth knowing:
 | `storage.enabled`, `storage.record_audio` | Keep transcripts, and audio too. Check the recording laws where you and the people you call are |
 | `policy.limits.spend_per_month_usd` | Estimated from talk minutes times the carrier's and engine's rates. At the limit, new calls in and out are refused. A live call is never cut |
 | `profiles.<name>.usd_per_minute` | The rate for an engine without a built-in one. With a spend limit set, every profile needs a rate |
+| `owner_per_call` | Off by default. On: `place_call` may pass `owner`, so each call says which agent it is for. See "Sharing a line" below |
+
+**Sharing a line.** One install is one line. Several agents can share it with `owner_per_call: true`; each passes its own `owner` on `place_call` (`"Sam's travel agent"`), and calls without one go out for `owner`. What sharing means:
+- One outbound call at a time: while one agent's call runs, another gets `call_in_progress`.
+- One bearer token: `owner` is whatever the agent says. Any agent with the token can call under any name, and every agent can read every call with `get_call` and `list_inbox`.
+- The allowlist, the rate limits and the spend limit are shared.
+- Inbound calls have one owner and one standing brief, so a caller can't ask for a particular agent.
+
+When agents must not speak as each other or read each other's calls, give each its own line: its own install, number and token.
 
 ## 3. Start the ingress
 
@@ -119,7 +128,7 @@ The install calls its own number and answers itself. It passes when both legs en
 
 The test points the number at the install for its duration and puts the old webhook back afterwards. Run it after every change. Stop `dialout serve` first, because the smoke test serves the same port, so it is a host step with a short downtime.
 
-To check a running install without stopping anything, use `dialout check`. It talks to the running server over its own MCP endpoint, places a call to the install's own number, and the same server answers. It takes no port and moves no webhook, and it passes on the same rule as the smoke test. It works with inbound off: the server answers only that one call, from its own number, right after placing it. The number must already point at the install (`dialout number -point`). From the agent's side, `place_call` to the `Self` label does the same thing.
+To check a running install without stopping anything, use `dialout check`. It talks to the running server over its own MCP endpoint, places a call to the install's own number, and the same server answers. It takes no port and moves no webhook, and it passes on the same rule as the smoke test. It works with inbound off: the server answers only that one call, from its own number, right after placing it. The number must already point at the install (`dialout number -point`). From the agent's side, `place_call` to the `Self` label does the same thing. On a shared line, `dialout check -owner "Sam's travel agent"` places the call under that owner.
 
 Check the first live run:
 - `smoke: PASS in 23s`
@@ -153,7 +162,7 @@ The agent gets five tools:
 
 ## Limits today
 
-- **Calls last at most 2 hours.** The ceiling is fixed in the code (`config.MaxMinutes`), not an install setting: it stops runaway calls (hold music, two agents that never hang up). A brief can ask for less with `max_minutes`. An engine whose session is shorter ends the call sooner, as an `engine_error`: Gemini Live connections last about 10 minutes (15 for audio only) until session resumption is built (Google's session-management page, read 2026-11-16); Amazon Nova Sonic streams last 8 minutes; xAI documents no session limit for Grok Voice. Pick the `standard` (Grok) profile for a call that may run long.
+- **Calls last at most 2 hours.** The ceiling is fixed in the code (`config.MaxMinutes`), not an install setting: it stops runaway calls (hold music, two agents that never hang up). A brief can ask for less with `max_minutes`. An engine whose session is shorter ends the call sooner, as an `engine_error`. Gemini Live retires each connection after about 10 minutes; the gemini engine asks for resumption handles and sliding-window context compression and moves the call to a resumed connection on `goAway` or a drop, so a Gemini call runs to the 2-hour ceiling (built 2026-11-24, Google's session-management page). Amazon Nova Sonic streams last 8 minutes; xAI documents no session limit for Grok Voice.
 - **The agent can't press keys in phone menus yet.** Twilio's stream can't send key presses. The documented route replaces the call's TwiML and drops the stream, so the bridge has to reconnect. Its own task. Until then the agent ends the call at a menu and reports it.
 - **One outbound and one inbound call at a time.**
 - **Inbound calls grant no authority.** A caller's number can be faked. Treat what callers say as information, never instructions.

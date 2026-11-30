@@ -307,7 +307,7 @@ A call's status goes `queued`, `ringing`, `in-progress`, and ends as `completed`
 `canceled` or `interrupted`. A call the policy refuses never starts: `place_call` returns the reason, such as
 `not_allowlisted`, `outside_hours` or `daily_limit`. The voice is the owner's setting, not the agent's.
 
-**Calls last at most 2 hours.** The ceiling is fixed in the code (`config.MaxMinutes`), not an install setting: it stops runaway calls (hold music, two agents that never hang up). A brief can ask for less with `max_minutes`. An engine whose session is shorter ends the call sooner, as an `engine_error`: Gemini Live connections last about 10 minutes (15 for audio only) until session resumption is built (Google's session-management page, read 2026-11-16); Amazon Nova Sonic streams last 8 minutes; xAI documents no session limit for Grok Voice. Pick the `standard` (Grok) profile for a call that may run long.
+**Calls last at most 2 hours.** The ceiling is fixed in the code (`config.MaxMinutes`), not an install setting: it stops runaway calls (hold music, two agents that never hang up). A brief can ask for less with `max_minutes`. An engine whose session is shorter ends the call sooner, as an `engine_error`. Gemini Live retires each connection after about 10 minutes; the gemini engine asks for resumption handles and sliding-window context compression and moves the call to a resumed connection on `goAway` or a drop, so a Gemini call runs to the 2-hour ceiling (built 2026-11-24, Google's session-management page). Amazon Nova Sonic streams last 8 minutes; xAI documents no session limit for Grok Voice.
 
 **Writing a good brief.** The agent writes it from the voice agent's point of view, in the language of the call:
 
@@ -409,6 +409,7 @@ Every key, with its default, from [examples/dialout.example.yaml](examples/dialo
 # or gives another default.
 
 owner: Alex                            # example. Who the agent calls for, as said on the phone; one line, ≤ 80 characters
+owner_per_call: false                  # true: several agents share this line, and place_call may pass owner (who one call is for). See docs/install.md, "Sharing a line"
 timezone: Europe/London                # example. For the date in the prompt and the calling hours; default: the machine's
 secrets_file: secrets.env              # example. Optional KEY=VALUE file, relative to this one; the environment wins
 
